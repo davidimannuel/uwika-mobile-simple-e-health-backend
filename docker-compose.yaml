@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:14.1-alpine
+    restart: always
+    environment:
+      - TZ=Asia/Jakarta
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=s3cret
+      - POSTGRES_DB=e_health
+    ports:
+      - '5432:5432'
+    volumes: 
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  migrate:
+    image: migrate/migrate:v4.17.0
+    command: ["-path", "/migrations", "-database", "postgres://postgres:s3cret@postgres:5432/e_health?sslmode=disable", "up"]
+    volumes:
+      - ./dbscript/migrations:/migrations
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - '8080:8080'
+    environment:
+      - DB_USER=postgres
+      - DB_PASSWORD=s3cret
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=e_health
+      - PORT=8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: always
+    ports:
+      - '8081:8081'
+    environment:
+      - API_URL=http://api:8080
+      - PORT=8081
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:

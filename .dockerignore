@@ -1,0 +1,12 @@
+.git
+.gitignore
+*.md
+.vscode
+.idea
+*.swp
+*.swo
+*~
+dbscript/migrations
+Makefile
+bin/
+
